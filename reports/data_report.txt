@@ -1,0 +1,35 @@
+TPDDL NON-TECHNICAL LOSS DETECTION: DATA REPORT
+=================================================
+
+1. DATASET OVERVIEW
+-------------------
+Filename: ntl_detection_dataset_10k.csv
+Total Records: 10,000 consumer meter profiles
+Data Source: Tata Power Delhi Distribution Ltd. (TPDDL) Smart Meters
+
+2. FEATURES USED
+----------------
+The dataset contains 54 raw columns which have been narrowed down to 12 core features for modeling:
+- units_consumed: Total electricity consumed over the period.
+- connected_load_kw: Sanctioned load capacity for the consumer.
+- load_factor: Ratio of average load to peak load.
+- power_factor_average: Average power factor recorded by the meter.
+- zero_consumption_days: Number of days with zero electricity usage recorded.
+- sudden_consumption_drop_percent: Sudden statistical drops in usage (often indicative of bypass).
+- magnetic_interference_events: Count of magnetic tamper alerts from the smart meter.
+- reverse_current_events: Incidents where current direction was reversed.
+- meter_cover_open_events: Physical tamper alerts indicating the meter casing was opened.
+- neutral_disturbance_events: Anomalies in the neutral wire (common theft method).
+- voltage_anomaly_events: Sudden voltage drops or spikes.
+- communication_failure_events: Deliberate or accidental communication drops from the meter.
+
+3. TARGET VARIABLES & NOISE
+---------------------------
+The dataset contains complex label noise:
+- Recorded Theft Rate: 8.3% (These are historically recorded labels, which contain noise).
+- Audit Ground Truth Rate: 3.6% (These are high-fidelity labels based on actual field crew audits).
+The model is trained on the noisy "recorded" labels but strictly evaluated against the audit ground truth to simulate real-world production conditions.
+
+4. DATA ANOMALIES
+-----------------
+"Vacation Profiles": There are 482 consumers flagged as vacation profiles. These profiles often produce misleading low-consumption signals (like high zero_consumption_days) that inflate false positives because they appear similar to electricity theft.

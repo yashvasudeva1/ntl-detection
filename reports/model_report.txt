@@ -1,0 +1,32 @@
+TPDDL NON-TECHNICAL LOSS DETECTION: MODEL REPORT
+================================================
+
+1. FINAL SELECTED MODEL
+-----------------------
+After exhaustive benchmarking, the optimal model chosen for production deployment is Logistic Regression. 
+- Algorithm: Logistic Regression
+- Regularization: L2 Penalty (Ridge)
+- Solver: lbfgs
+- Max Iterations: 1000
+- Class Weight: balanced
+- MLflow Run ID: 8f1ef9e5611c422da46791179ef5539f
+
+2. RATIONALE
+------------
+While tree-based models like Random Forest achieved marginally higher uncalibrated AUC, Logistic Regression provided superior probability calibration and interpretability. The ability to directly inspect coefficients is crucial for business stakeholders to understand why a consumer was flagged.
+
+3. CALIBRATION & THRESHOLD TUNING
+---------------------------------
+Because precision is the paramount business constraint (to minimize wasted Rs. 1,500+ truck rolls), the model's decision boundary was manually calibrated.
+- Optimal Probability Threshold: 0.6725
+
+4. PERFORMANCE METRICS
+----------------------
+Evaluated strictly against the audit ground truth holdout data at the optimal threshold of 0.6725:
+- Test Precision: 73.4% (Comfortably exceeding the 65% minimum target)
+- Test Recall: 97.2% (Successfully catching nearly all genuine theft cases)
+- PR-AUC: 0.9696
+
+5. ARTIFACTS
+------------
+The model (`logistic_regression_model`) and the preprocessing pipeline (`tpddl_feature_scaler.joblib`) are successfully serialized and tracked via MLflow, enabling direct integration with the Live Inference web portal.

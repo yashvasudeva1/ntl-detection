@@ -1,0 +1,27 @@
+TPDDL NON-TECHNICAL LOSS DETECTION: EXPERIMENTATION REPORT
+==========================================================
+
+1. MLFLOW TRACKING SETUP
+------------------------
+All model experiments were formally tracked using MLflow.
+- Tracking URI: sqlite:///mlflow.db (Local Database)
+- Experiment Name: NTL_Production_Pipeline / NTL_Detection_Benchmarking
+
+2. EXPERIMENTATION GOALS
+------------------------
+The core business problem requires extreme precision. A "dry truck roll" (sending field crew to an innocent consumer) costs the company Rs.1,500 to Rs.5,000 per visit. 
+Therefore, the experimentation phase focused on finding a model that could be strictly threshold-calibrated to achieve a precision floor of at least 65%, while maintaining the highest possible recall to ensure widespread theft detection.
+
+3. MODELS BENCHMARKED
+---------------------
+Over 15 distinct model architectures and hyperparameter configurations were benchmarked, including:
+- Logistic Regression (varying regularizations)
+- Random Forest Classifiers
+- Gradient Boosting Machines (XGBoost, LightGBM, CatBoost)
+- Support Vector Machines
+
+4. DATA SPLITTING & PREPROCESSING STRATEGY
+------------------------------------------
+- Train/Test Split: 80% / 20%, stratified by the recorded theft labels (random_state=42).
+- Feature Scaling: StandardScaler was fitted on the training set and applied to both train and test sets to ensure 0 mean and unit variance, which is strictly required for distance-based models and L2 regularized Logistic Regression.
+- Class Weighting: Class imbalance was handled natively using balanced class weights during training rather than oversampling techniques like SMOTE to preserve original feature distributions.
