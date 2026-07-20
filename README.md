@@ -144,7 +144,3 @@ The application will be available locally at `http://localhost:8501`.
 └── README.md              # Project documentation
 ```
 
----
-
-## 🔒 Data Privacy Note
-This repository processes sensitive consumer consumption data. Ensure that any raw data placed in the `data/` directory or uploaded via the Live Inference tab is properly anonymized and complies with internal data governance policies before distribution.
