@@ -1,449 +1,577 @@
 """
-Page 3 — Experiment Tracker
-Compare all 15 models logged in the MLflow NTL_Detection_Benchmarking experiment.
-"""
+03_experiment_tracker.py - TPDDL NTL Detection Portal · Experiment Tracker
 
-import streamlit as st
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
+Browse all MLflow runs from the NTL_Detection_Benchmarking experiment:
+  • Leaderboard bar chart ranked by test PR-AUC
+  • Train vs Test grouped bar charts for every metric
+  • Overfitting scatter plot (train vs test per model)
+  • Run detail panel with full metric breakdown and parameters
+"""
+from __future__ import annotations
+
+import sys
 from pathlib import Path
+
 import mlflow
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+_HERE = Path(__file__).resolve().parent.parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+from _theme import (  # noqa: E402
+    BENCHMARK_EXPERIMENT,
+    MLFLOW_TRACKING_URI,
+    inject_css,
+    load_threshold,
+    page_header,
+    sidebar_branding,
+)
 
 st.set_page_config(
-    page_title="Experiment Tracker | TPDDL NTL",
+    page_title="Experiment Tracker · TPDDL NTL",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+inject_css()
 
-# ── Shared CSS ────────────────────────────────────────────────────────────────
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-html, body, [class*="css"] { font-family: 'Inter', sans-serif; font-size: 14px; }
-.stApp { background-color: #f5f6f8; }
-#MainMenu, footer, header { visibility: hidden; }
+_BLUE  = "#3273C0"
+_RED   = "#EF4444"
+_GREEN = "#10B981"
+_AMBER = "#F59E0B"
 
-/* ── Tab bar ── */
-div[data-baseweb="tab-list"] {
-    background-color: #ffffff !important;
-    border-bottom: 2px solid #e2e6ea !important;
-    gap: 0 !important;
-    padding: 0 !important;
-}
-button[data-baseweb="tab"] {
-    color: #6b7280 !important;
-    font-family: 'Inter', sans-serif !important;
-    font-size: 0.88rem !important;
-    font-weight: 500 !important;
-    background: transparent !important;
-    border: none !important;
-    padding: 0.65rem 1.1rem !important;
-}
-button[data-baseweb="tab"]:hover {
-    color: #3273C0 !important;
-    background: #f0f5fb !important;
-}
-button[data-baseweb="tab"][aria-selected="true"] {
-    color: #3273C0 !important;
-    font-weight: 600 !important;
-}
-div[data-baseweb="tab-highlight"] {
-    background-color: #3273C0 !important;
-    height: 2px !important;
-}
-div[data-baseweb="tab-border"] {
-    background-color: #e2e6ea !important;
-    height: 2px !important;
+_PLOTLY_BASE = dict(
+    font_family="Inter, sans-serif",
+    font_color="#111827",
+    paper_bgcolor="white",
+    plot_bgcolor="#f5f6f8",
+    margin=dict(l=10, r=10, t=50, b=10),
+)
+
+_AXIS_STYLE   = dict(color="#111827", tickfont=dict(color="#111827", family="Inter, sans-serif"))
+_LEGEND_STYLE = dict(font=dict(color="#111827", family="Inter, sans-serif"))
+
+_METRIC_COLS = {
+    "PR-AUC":    ("metrics.train_pr_auc",    "metrics.test_pr_auc"),
+    "Precision": ("metrics.train_precision", "metrics.test_precision"),
+    "Recall":    ("metrics.train_recall",    "metrics.test_recall"),
+    "F1-Score":  ("metrics.train_f1",        "metrics.test_f1"),
 }
 
-section[data-testid="stSidebar"] { background-color: #1a1a2e; border-right: 1px solid #e2e6ea; }
-section[data-testid="stSidebar"] * { color: #c9d1d9 !important; }
-[data-testid="stSidebarNav"] span { text-transform: capitalize !important; }
 
-.page-header {
-    background-color: #ffffff;
-    border-bottom: 3px solid #3273C0;
-    padding: 1.4rem 2rem;
-    margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;
-}
-.page-header-title { font-size: 1.5rem; font-weight: 700; color: #111827; margin: 0; }
-.page-header-sub   { font-size: 0.88rem; color: #6b7280; margin: 4px 0 0 0; }
-
-.section-label {
-    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 1.2px; color: #3273C0; margin-bottom: 0.6rem;
-}
-.section-divider { border: none; border-top: 1px solid #e2e6ea; margin: 1.5rem 0; }
-
-/* ── st.metric() widget ── */
-[data-testid="stMetric"] {
-    background: #ffffff;
-    border: 1px solid #e2e6ea;
-    border-top: 3px solid #3273C0;
-    border-radius: 4px;
-    padding: 0.9rem 1.1rem;
-}
-[data-testid="stMetricLabel"],
-[data-testid="stMetricLabel"] p,
-[data-testid="stMetricLabel"] span {
-    color: #6b7280 !important;
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.8px !important;
-}
-[data-testid="stMetricValue"],
-[data-testid="stMetricValue"] p,
-[data-testid="stMetricValue"] span {
-    color: #111827 !important;
-    font-size: 1.6rem !important;
-    font-weight: 700 !important;
-}
-[data-testid="stMetricDelta"],
-[data-testid="stMetricDelta"] p,
-[data-testid="stMetricDelta"] span {
-    color: #6b7280 !important;
-    font-size: 0.78rem !important;
-}
-[data-testid="stMetricDelta"] svg { fill: #6b7280 !important; }
-
-/* ── Widget labels (slider, radio, selectbox, checkbox, input) ── */
-[data-testid="stWidgetLabel"],
-[data-testid="stWidgetLabel"] p,
-[data-testid="stWidgetLabel"] span,
-.stSlider label, .stRadio label, .stSelectbox label, .stMultiSelect label,
-.stCheckbox label, .stNumberInput label, .stTextInput label,
-.stTextArea label, .stFileUploader label {
-    color: #374151 !important;
-    font-size: 0.88rem !important;
-    font-weight: 500 !important;
-}
-.stRadio div[role="radiogroup"] label,
-.stRadio div[role="radiogroup"] p { color: #374151 !important; }
-.stSelectbox div[data-baseweb="select"] span,
-.stMultiSelect div[data-baseweb="select"] span { color: #111827 !important; }
-</style>
-""", unsafe_allow_html=True)
-
-# ── Constants ─────────────────────────────────────────────────────────────────
-PROJECT_ROOT  = Path(__file__).resolve().parents[3]
-TRACKING_URI  = f"sqlite:///{PROJECT_ROOT / 'src' / 'mlflow.db'}"
-TARGET_RUN_ID = "8f1ef9e5611c422da46791179ef5539f"
-
-# ── Chart style helper ────────────────────────────────────────────────────────
-def clean_axes(fig, ax_list):
-    fig.patch.set_facecolor("#ffffff")
-    for ax in ax_list:
-        ax.set_facecolor("#ffffff")
-        ax.tick_params(colors="#374151", labelsize=9)
-        for sp in ax.spines.values():
-            sp.set_edgecolor("#e2e6ea")
-        ax.title.set_color("#111827")
-        ax.title.set_fontweight("bold")
-        if ax.get_xlabel():
-            ax.xaxis.label.set_color("#6b7280")
-        if ax.get_ylabel():
-            ax.yaxis.label.set_color("#6b7280")
+def _apply_text_styles(fig: go.Figure) -> go.Figure:
+    """Apply consistent black-text styling to every axis, legend, and title."""
+    fig.update_layout(
+        **_PLOTLY_BASE,
+        xaxis=_AXIS_STYLE,
+        yaxis=_AXIS_STYLE,
+        legend=_LEGEND_STYLE,
+        title_font=dict(color="#111827", family="Inter, sans-serif"),
+        coloraxis_colorbar=dict(
+            tickfont=dict(color="#111827"),
+            title_font=dict(color="#111827"),
+        ),
+    )
+    fig.update_xaxes(tickfont=dict(color="#111827"), title_font=dict(color="#111827"))
+    fig.update_yaxes(tickfont=dict(color="#111827"), title_font=dict(color="#111827"))
+    return fig
 
 
-# ── Data loading ──────────────────────────────────────────────────────────────
-@st.cache_data
-def load_all_runs():
-    mlflow.set_tracking_uri(TRACKING_URI)
-    exp = mlflow.get_experiment_by_name("NTL_Detection_Benchmarking")
-    if exp is None:
+def _setup_mlflow() -> None:
+    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def fetch_experiments() -> dict[str, str]:
+    """Return {experiment_name: experiment_id} for all MLflow experiments."""
+    try:
+        _setup_mlflow()
+        return {exp.name: exp.experiment_id for exp in mlflow.search_experiments()}
+    except Exception as exc:
+        st.error(f"Cannot connect to MLflow: {exc}")
+        return {}
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def fetch_runs(experiment_id: str) -> pd.DataFrame:
+    """Fetch all runs for the given experiment, sorted by test_pr_auc descending."""
+    try:
+        _setup_mlflow()
+        return mlflow.search_runs(
+            experiment_ids=[experiment_id],
+            order_by=["metrics.test_pr_auc DESC"],
+        )
+    except Exception:
         return pd.DataFrame()
-    # Fetch all runs then filter child-only runs in Python
-    # (MLflow SQLite backend does not support != in filter_string for tags)
-    all_runs = mlflow.search_runs(experiment_ids=[exp.experiment_id])
-    if "tags.mlflow.parentRunId" in all_runs.columns:
-        runs = all_runs[all_runs["tags.mlflow.parentRunId"].notna()].copy()
-    else:
-        runs = all_runs.copy()
-    return runs
 
 
-runs_df = load_all_runs()
+def _fmt_duration(row: pd.Series) -> str:
+    try:
+        delta = row["end_time"] - row["start_time"]
+        secs  = int(delta.total_seconds())
+        return f"{secs // 60}m {secs % 60}s"
+    except Exception:
+        return "-"
 
-# ── Page Header ───────────────────────────────────────────────────────────────
-st.markdown("""
-<div class="page-header">
-    <div style="flex: 1;">
-<p class="page-header-title">Experiment Tracker</p>
-    <p class="page-header-sub">
-        All 15 models benchmarked in the NTL_Detection_Benchmarking experiment, compared side-by-side.
-    </p>
-    </div>
-    <img src="src\streamlit\pages\Tata_Power-DDL_Logo_JPEG.jpg" height="40" alt="Tata Power">
-</div>
-""", unsafe_allow_html=True)
 
-if runs_df.empty:
-    st.error("No runs found. Check the MLflow database path.")
+def _safe(val, fmt: str = ".4f") -> str:
+    try:
+        return format(float(val), fmt)
+    except Exception:
+        return "-"
+
+
+def _model_name(row: pd.Series) -> str:
+    return row.get("tags.mlflow.runName") or row.get("run_id", "")[:8]
+
+
+def _build_long_df(runs_df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Pivot the MLflow runs DataFrame into long format for charting.
+
+    Returns a DataFrame with columns: Model, Metric, Split, Value.
+    Only rows where both train and test columns are present are included.
+    """
+    records = []
+    for _, row in runs_df.iterrows():
+        name = _model_name(row)
+        for metric_label, (train_col, test_col) in _METRIC_COLS.items():
+            train_val = row.get(train_col)
+            test_val  = row.get(test_col)
+            if pd.notna(train_val):
+                records.append({"Model": name, "Metric": metric_label, "Split": "Train", "Value": float(train_val)})
+            if pd.notna(test_val):
+                records.append({"Model": name, "Metric": metric_label, "Split": "Test",  "Value": float(test_val)})
+    return pd.DataFrame(records)
+
+
+def chart_leaderboard(runs_df: pd.DataFrame) -> go.Figure:
+    """Horizontal bar chart ranking all runs by test PR-AUC."""
+    cols_needed = {"tags.mlflow.runName", "metrics.test_pr_auc", "run_id"}
+    if not cols_needed.issubset(runs_df.columns):
+        return go.Figure()
+
+    df = runs_df[list(cols_needed)].dropna(subset=["metrics.test_pr_auc"]).copy()
+    df["name"] = df["tags.mlflow.runName"].fillna(df["run_id"].str[:8])
+    df = df.sort_values("metrics.test_pr_auc", ascending=True)
+
+    fig = go.Figure(go.Bar(
+        x=df["metrics.test_pr_auc"],
+        y=df["name"],
+        orientation="h",
+        marker_color=_BLUE,
+        marker_line_width=0,
+        text=df["metrics.test_pr_auc"].apply(lambda v: f"{v:.4f}"),
+        textposition="outside",
+        textfont=dict(color="#111827"),
+    ))
+    fig.add_vline(
+        x=0.65,
+        line_dash="dash",
+        line_color="#9ca3af",
+        annotation_text="65% precision target",
+        annotation_font_color="#111827",
+    )
+    fig.update_layout(
+        title="Model Leaderboard - Test PR-AUC",
+        xaxis_title="Test PR-AUC",
+        xaxis_range=[0, 1.1],
+    )
+    return _apply_text_styles(fig)
+
+
+def chart_train_vs_test_grouped(long_df: pd.DataFrame, metric: str) -> go.Figure:
+    """
+    Grouped horizontal bar chart comparing train and test scores for one metric.
+
+    Models are ordered by their test score ascending so the best performer
+    appears at the top.
+    """
+    df = long_df[long_df["Metric"] == metric].copy()
+    if df.empty:
+        return go.Figure()
+
+    model_order = (
+        df[df["Split"] == "Test"]
+        .sort_values("Value", ascending=True)["Model"]
+        .tolist()
+    )
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        name="Train",
+        x=df[df["Split"] == "Train"].set_index("Model").reindex(model_order)["Value"],
+        y=model_order,
+        orientation="h",
+        marker_color=_BLUE,
+        marker_line_width=0,
+        opacity=0.65,
+        text=df[df["Split"] == "Train"].set_index("Model").reindex(model_order)["Value"].apply(
+            lambda v: f"{v:.3f}" if pd.notna(v) else ""
+        ),
+        textposition="inside",
+        textfont=dict(color="#ffffff", size=10),
+    ))
+    fig.add_trace(go.Bar(
+        name="Test",
+        x=df[df["Split"] == "Test"].set_index("Model").reindex(model_order)["Value"],
+        y=model_order,
+        orientation="h",
+        marker_color=_AMBER,
+        marker_line_width=0,
+        text=df[df["Split"] == "Test"].set_index("Model").reindex(model_order)["Value"].apply(
+            lambda v: f"{v:.3f}" if pd.notna(v) else ""
+        ),
+        textposition="outside",
+        textfont=dict(color="#111827", size=10),
+    ))
+    fig.update_layout(
+        barmode="group",
+        title=f"Train vs Test - {metric}",
+        xaxis_title=metric,
+        xaxis_range=[0, 1.15],
+        legend=dict(
+            orientation="h", y=1.08, x=0,
+            font=dict(color="#111827"),
+        ),
+    )
+    return _apply_text_styles(fig)
+
+
+def chart_overfitting_scatter(long_df: pd.DataFrame, metric: str) -> go.Figure:
+    """
+    Scatter plot of train score (x) vs test score (y) per model.
+
+    Points on the diagonal line have zero overfitting; points below it are
+    overfitting (train > test). Each model is labelled directly on the chart.
+    """
+    train_df = long_df[(long_df["Metric"] == metric) & (long_df["Split"] == "Train")].set_index("Model")["Value"]
+    test_df  = long_df[(long_df["Metric"] == metric) & (long_df["Split"] == "Test")].set_index("Model")["Value"]
+    common   = train_df.index.intersection(test_df.index)
+
+    if common.empty:
+        return go.Figure()
+
+    models      = list(common)
+    train_vals  = train_df.loc[models].values
+    test_vals   = test_df.loc[models].values
+    gap_vals    = train_vals - test_vals
+
+    fig = go.Figure()
+
+    fig.add_trace(go.Scatter(
+        x=[0, 1], y=[0, 1],
+        mode="lines",
+        name="No overfitting (diagonal)",
+        line=dict(color="#9ca3af", dash="dash", width=1),
+        showlegend=True,
+    ))
+
+    fig.add_trace(go.Scatter(
+        x=train_vals,
+        y=test_vals,
+        mode="markers+text",
+        text=models,
+        textposition="top center",
+        textfont=dict(color="#111827", size=9),
+        marker=dict(
+            color=gap_vals,
+            colorscale=[[0, _GREEN], [0.5, _AMBER], [1, _RED]],
+            size=12,
+            colorbar=dict(
+                title="Train − Test Gap",
+                title_font=dict(color="#111827"),
+                tickfont=dict(color="#111827"),
+            ),
+            showscale=True,
+        ),
+        name="Model",
+        hovertemplate=(
+            "<b>%{text}</b><br>"
+            f"Train {metric}: %{{x:.4f}}<br>"
+            f"Test  {metric}: %{{y:.4f}}<br>"
+            "Gap: %{marker.color:.4f}<extra></extra>"
+        ),
+    ))
+
+    fig.update_layout(
+        title=f"Overfitting Diagnostic - {metric}",
+        xaxis_title=f"Train {metric}",
+        yaxis_title=f"Test {metric}",
+        xaxis_range=[0, 1.05],
+        yaxis_range=[0, 1.05],
+        legend=dict(orientation="h", y=1.08, font=dict(color="#111827")),
+    )
+    return _apply_text_styles(fig)
+
+
+def chart_gap_bar(long_df: pd.DataFrame, metric: str) -> go.Figure:
+    """
+    Bar chart of the Train − Test gap per model, sorted by gap descending.
+
+    Highlights which models overfit the most on the selected metric.
+    """
+    train_df = long_df[(long_df["Metric"] == metric) & (long_df["Split"] == "Train")].set_index("Model")["Value"]
+    test_df  = long_df[(long_df["Metric"] == metric) & (long_df["Split"] == "Test")].set_index("Model")["Value"]
+    common   = train_df.index.intersection(test_df.index)
+
+    if common.empty:
+        return go.Figure()
+
+    gap = (train_df.loc[common] - test_df.loc[common]).sort_values(ascending=True)
+    colours = [_RED if v > 0.1 else (_AMBER if v > 0.03 else _GREEN) for v in gap.values]
+
+    fig = go.Figure(go.Bar(
+        x=gap.values,
+        y=gap.index.tolist(),
+        orientation="h",
+        marker_color=colours,
+        marker_line_width=0,
+        text=[f"{v:+.3f}" for v in gap.values],
+        textposition="outside",
+        textfont=dict(color="#111827", size=10),
+    ))
+    fig.update_layout(
+        title=f"Generalisation Gap - {metric} (Train − Test)",
+        xaxis_title="Gap",
+        xaxis_range=[min(gap.min() - 0.05, -0.05), max(gap.max() + 0.1, 0.15)],
+    )
+    return _apply_text_styles(fig)
+
+
+page_header(
+    title="Experiment Tracker",
+    subtitle="Tata Power Delhi Distribution Ltd. &nbsp;&mdash;&nbsp; MLflow Benchmarking Dashboard",
+)
+
+threshold = load_threshold()
+sidebar_branding(threshold=threshold)
+
+experiments = fetch_experiments()
+
+if not experiments:
+    st.warning("No experiments found. Please run `src/experimentation.py` first.")
     st.stop()
 
-# ── Build clean display dataframe ─────────────────────────────────────────────
-metric_cols = [c for c in runs_df.columns if c.startswith("metrics.")]
-display_df  = runs_df[["run_id", "tags.mlflow.runName"] + metric_cols].copy()
-display_df.columns = (
-    ["Run ID", "Model"]
-    + [c.replace("metrics.", "") for c in metric_cols]
-)
-display_df["Model"]       = display_df["Model"].fillna("Unknown")
-display_df["Selected"]    = display_df["Run ID"] == TARGET_RUN_ID
-display_df                = display_df.sort_values("test_pr_auc", ascending=False).reset_index(drop=True)
-display_df.insert(0, "Rank", range(1, len(display_df) + 1))
-
-# ── Tabs ──────────────────────────────────────────────────────────────────────
-tab1, tab2, tab3, tab4 = st.tabs([
-    "Leaderboard",
-    "Metric Charts",
-    "Scatter and Thresholds",
-    "Raw Run Data",
-])
-
-# ══════════════════════════════════════════════════════════════════
-# TAB 1 — Leaderboard
-# ══════════════════════════════════════════════════════════════════
-with tab1:
-    st.markdown('<p class="section-label">Model Leaderboard</p>', unsafe_allow_html=True)
-
-    rank_by = st.selectbox(
-        "Rank by metric",
-        ["test_pr_auc", "test_precision", "test_recall", "test_f1",
-         "train_pr_auc", "train_precision", "train_recall", "train_f1"],
-    )
-    # display_df already has a Rank column; drop it before re-inserting with new sort order
-    ranked_df = (
-        display_df
-        .drop(columns=["Rank"], errors="ignore")
-        .sort_values(rank_by, ascending=False)
-        .reset_index(drop=True)
-    )
-    ranked_df.insert(0, "Rank", range(1, len(ranked_df) + 1))
-
-    def highlight_lr(row):
-        try:
-            is_selected = bool(row["Selected"])
-        except (KeyError, TypeError):
-            is_selected = False
-        try:
-            is_top = int(row["Rank"]) == 1
-        except (KeyError, TypeError, ValueError):
-            is_top = False
-        if is_selected:
-            return ["background-color: #dbeafe; color: #1d4ed8; font-weight:600"] * len(row)
-        if is_top:
-            return ["background-color: #f0fdf4; color: #065f46; font-weight:600"] * len(row)
-        return [""] * len(row)
-
-    show_cols = [c for c in ["Rank", "Model", "test_pr_auc", "test_precision", "test_recall",
-                              "test_f1", "train_pr_auc", "optimal_threshold", "Selected"]
-                 if c in ranked_df.columns]
-    fmt = {c: "{:.4f}" for c in ranked_df.columns if c not in ["Rank", "Model", "Run ID", "Selected"]}
-
-    st.dataframe(
-        ranked_df[show_cols].style.apply(highlight_lr, axis=1).format(fmt, na_rep="—"),
-        use_container_width=True,
-        hide_index=True,
-    )
-    st.caption("Blue highlight = Selected model (Logistic Regression). Green = Top ranked model.")
-
-    st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
-    st.markdown('<p class="section-label">Overfitting Diagnostic (PR-AUC Gap)</p>', unsafe_allow_html=True)
-
-    ov_df = display_df[["Model", "train_pr_auc", "test_pr_auc"]].copy().dropna()
-    ov_df["PR-AUC Gap"] = (ov_df["train_pr_auc"] - ov_df["test_pr_auc"]).round(4)
-    ov_df["Status"]     = ov_df["PR-AUC Gap"].apply(
-        lambda x: "Overfit"    if x > 0.05 else
-                  "Borderline" if x > 0.02 else
-                  "Healthy"
-    )
-    ov_df = ov_df.sort_values("PR-AUC Gap", ascending=False)
-    st.dataframe(
-        ov_df.style.format({"train_pr_auc": "{:.4f}", "test_pr_auc": "{:.4f}", "PR-AUC Gap": "{:+.4f}"}),
-        use_container_width=True,
-        hide_index=True,
-    )
-
-
-# ══════════════════════════════════════════════════════════════════
-# TAB 2 — Metric Charts
-# ══════════════════════════════════════════════════════════════════
-with tab2:
-    st.markdown('<p class="section-label">Train vs Test Comparison</p>', unsafe_allow_html=True)
-
-    metrics_map = {
-        "PR-AUC":    ("train_pr_auc",    "test_pr_auc"),
-        "Precision": ("train_precision", "test_precision"),
-        "Recall":    ("train_recall",    "test_recall"),
-        "F1-Score":  ("train_f1",        "test_f1"),
-    }
-    sel = st.selectbox("Select metric", list(metrics_map.keys()))
-    tr_col, te_col = metrics_map[sel]
-
-    plot_df = display_df[["Model", "Run ID", tr_col, te_col]].dropna().sort_values(te_col, ascending=True)
-
-    fig, ax = plt.subplots(figsize=(12, 7))
-    y = np.arange(len(plot_df))
-    w = 0.38
-
-    for i, (_, row) in enumerate(plot_df.iterrows()):
-        is_lr = row["Run ID"] == TARGET_RUN_ID
-        tr_color = "#3273C0" if not is_lr else "#1a4a8a"
-        te_color = "#b0c8e8" if not is_lr else "#d94f3d"
-        ax.barh(i - w / 2, row[tr_col], w, color=tr_color, alpha=0.85)
-        ax.barh(i + w / 2, row[te_col], w, color=te_color, alpha=0.85)
-
-    ax.set_yticks(y)
-    ax.set_yticklabels(plot_df["Model"].values)
-    ax.set_xlabel(sel)
-    ax.set_xlim(0, 1.1)
-    ax.set_title(f"Train vs Test {sel} — All Models\n(Dark blue / red = Logistic Regression)")
-    ax.grid(axis="x", alpha=0.3, color="#e2e6ea")
-
-    import matplotlib.patches as mpatches
-    p1 = mpatches.Patch(color="#3273C0", label="Train")
-    p2 = mpatches.Patch(color="#b0c8e8", label="Test")
-    ax.legend(handles=[p1, p2], frameon=True, fontsize=9)
-
-    clean_axes(fig, [ax])
-    plt.tight_layout()
-    st.pyplot(fig, use_container_width=True)
-
-    st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
-    st.markdown('<p class="section-label">Radar Chart — Test Metrics (Top 8 Models)</p>', unsafe_allow_html=True)
-
-    radar_m = ["test_pr_auc", "test_precision", "test_recall", "test_f1"]
-    radar_df = display_df[["Model"] + radar_m].dropna().head(8)
-    labels   = ["PR-AUC", "Precision", "Recall", "F1"]
-    N        = len(labels)
-    angles   = np.linspace(0, 2 * np.pi, N, endpoint=False).tolist()
-    angles  += angles[:1]
-
-    fig2, ax2 = plt.subplots(figsize=(7, 7), subplot_kw=dict(polar=True))
-    fig2.patch.set_facecolor("#ffffff")
-    ax2.set_facecolor("#ffffff")
-
-    blues = plt.cm.Blues(np.linspace(0.4, 0.9, len(radar_df)))
-    for i, (_, row) in enumerate(radar_df.iterrows()):
-        vals  = row[radar_m].tolist() + [row[radar_m[0]]]
-        is_lr = row["Model"] == "Logistic Regression"
-        color = "#3273C0" if is_lr else blues[i]
-        lw    = 2.5 if is_lr else 1.2
-        ax2.plot(angles, vals, color=color, linewidth=lw, label=row["Model"])
-        ax2.fill(angles, vals, color=color, alpha=0.08 if not is_lr else 0.12)
-
-    ax2.set_xticks(angles[:-1])
-    ax2.set_xticklabels(labels, fontsize=10, fontweight="bold", color="#111827")
-    ax2.set_ylim(0, 1)
-    ax2.tick_params(colors="#9ca3af")
-    ax2.spines["polar"].set_color("#e2e6ea")
-    ax2.grid(color="#e2e6ea", linewidth=0.8)
-    ax2.set_title("Test Metrics Radar (Logistic Regression highlighted)",
-                  fontweight="bold", color="#111827", pad=20)
-    ax2.legend(loc="upper right", bbox_to_anchor=(1.35, 1.15), fontsize=8, frameon=True)
-    plt.tight_layout()
-    st.pyplot(fig2, use_container_width=True)
-
-
-# ══════════════════════════════════════════════════════════════════
-# TAB 3 — Scatter and Thresholds
-# ══════════════════════════════════════════════════════════════════
-with tab3:
-    st.markdown('<p class="section-label">Precision vs Recall Trade-off</p>', unsafe_allow_html=True)
-
-    x_ax = st.selectbox("X axis", ["test_recall", "test_precision", "test_f1", "test_pr_auc"], index=0)
-    y_ax = st.selectbox("Y axis", ["test_precision", "test_recall", "test_f1", "test_pr_auc"], index=0)
-
-    sc_df = display_df[["Model", "Run ID", x_ax, y_ax]].dropna()
-
-    fig3, ax3 = plt.subplots(figsize=(10, 6))
-    clean_axes(fig3, [ax3])
-
-    for _, row in sc_df.iterrows():
-        is_lr = row["Run ID"] == TARGET_RUN_ID
-        ax3.scatter(
-            row[x_ax], row[y_ax],
-            s=180 if is_lr else 80,
-            color="#3273C0" if not is_lr else "#d94f3d",
-            edgecolors="#111827" if is_lr else "none",
-            linewidths=1.5 if is_lr else 0,
-            zorder=5 if is_lr else 3,
-        )
-        ax3.annotate(
-            row["Model"],
-            (row[x_ax], row[y_ax]),
-            textcoords="offset points", xytext=(6, 4),
-            fontsize=8,
-            color="#111827" if is_lr else "#9ca3af",
-            fontweight="bold" if is_lr else "normal",
-        )
-
-    ax3.set_xlabel(x_ax.replace("_", " ").title())
-    ax3.set_ylabel(y_ax.replace("_", " ").title())
-    ax3.set_title("Model Scatter: Red = Logistic Regression (Selected)")
-    ax3.grid(alpha=0.3, color="#e2e6ea")
-    plt.tight_layout()
-    st.pyplot(fig3, use_container_width=True)
-
-    st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
-    st.markdown('<p class="section-label">Optimal Threshold per Model</p>', unsafe_allow_html=True)
-
-    thr_df = display_df[["Model", "Run ID", "optimal_threshold"]].dropna().sort_values("optimal_threshold")
-
-    fig4, ax4 = plt.subplots(figsize=(10, 5))
-    bar_c = ["#d94f3d" if rid == TARGET_RUN_ID else "#3273C0"
-              for rid in thr_df["Run ID"]]
-    bars4 = ax4.barh(thr_df["Model"], thr_df["optimal_threshold"], color=bar_c, alpha=0.85)
-    ax4.axvline(0.5, color="#9ca3af", linewidth=1, linestyle="--")
-    ax4.bar_label(bars4, fmt="%.3f", padding=4, color="#6b7280", fontsize=8)
-    ax4.set_xlabel("Calibrated Threshold")
-    ax4.set_title("Optimal Threshold per Model (Red = Logistic Regression)")
-    clean_axes(fig4, [ax4])
-    plt.tight_layout()
-    st.pyplot(fig4, use_container_width=True)
-
-
-# ══════════════════════════════════════════════════════════════════
-# TAB 4 — Raw Run Data
-# ══════════════════════════════════════════════════════════════════
-with tab4:
-    st.markdown('<p class="section-label">Raw MLflow Run Data</p>', unsafe_allow_html=True)
-
-    search = st.text_input("Filter by model name")
-    filt   = display_df[display_df["Model"].str.contains(search, case=False)] if search else display_df
-
-    num_fmt = {c: "{:.4f}" for c in filt.columns
-               if c not in ["Rank", "Model", "Run ID", "Selected"]}
-    st.dataframe(filt.style.format(num_fmt, na_rep="—"), use_container_width=True, hide_index=True)
-
-    st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
-    csv = display_df.to_csv(index=False).encode("utf-8")
-    st.download_button("Download All Run Data (CSV)", csv, "mlflow_runs.csv", "text/csv")
-
-    if "start_time" in runs_df.columns:
-        st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
-        st.markdown('<p class="section-label">Run Timeline</p>', unsafe_allow_html=True)
-        tl = runs_df[["tags.mlflow.runName", "start_time", "end_time"]].copy()
-        tl.columns = ["Model", "Start", "End"]
-        tl = tl.dropna()
-        tl["Duration (s)"] = ((tl["End"] - tl["Start"]) / 1e3).round(1)
-        st.dataframe(tl.sort_values("Start"), use_container_width=True, hide_index=True)
-
-# ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("""
-    <div style="padding:1rem 0 0.5rem 0">
-        <div style="font-size:1.05rem; font-weight:700; color:#ffffff">TPDDL NTL Portal</div>
-        <div style="font-size:0.78rem; color:#6b7280; margin-top:3px">Experiment Tracker</div>
+    selected_exp = st.selectbox(
+        "Experiment",
+        options=list(experiments.keys()),
+        index=list(experiments.keys()).index(BENCHMARK_EXPERIMENT)
+              if BENCHMARK_EXPERIMENT in experiments else 0,
+        key="exp_selector",
+    )
+
+experiment_id = experiments[selected_exp]
+runs_df = fetch_runs(experiment_id)
+
+if runs_df.empty:
+    st.info(f"No runs found for **{selected_exp}**. Run training first.")
+    st.stop()
+
+def _run_label(run_id: str) -> str:
+    row    = runs_df[runs_df["run_id"] == run_id].iloc[0]
+    name   = row.get("tags.mlflow.runName", "-") or "-"
+    pr_auc = _safe(row.get("metrics.test_pr_auc", None))
+    return f"{name} · PR-AUC {pr_auc}"
+
+latest_run_id = (
+    runs_df.sort_values("start_time", ascending=False).iloc[0]["run_id"]
+    if "start_time" in runs_df.columns else runs_df.iloc[0]["run_id"]
+)
+
+with st.sidebar:
+    st.markdown("**Select Run**")
+    run_options   = runs_df["run_id"].tolist()
+    default_index = run_options.index(latest_run_id) if latest_run_id in run_options else 0
+    selected_run_id = st.selectbox(
+        "Run",
+        options=run_options,
+        format_func=_run_label,
+        index=default_index,
+        key="run_selector",
+    )
+
+long_df = _build_long_df(runs_df)
+
+st.markdown('<p class="section-label">Leaderboard - All Runs</p>', unsafe_allow_html=True)
+st.plotly_chart(chart_leaderboard(runs_df), use_container_width=True)
+
+st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
+
+st.markdown('<p class="section-label">Train vs Test - Metric Comparison</p>', unsafe_allow_html=True)
+st.markdown(
+    """
+    <div class="context-block" style="margin-bottom:1.2rem;">
+        Each tab shows every model's <strong>train score</strong> (blue) alongside its
+        <strong>test score</strong> (amber) for the selected metric. A large gap between
+        the two bars indicates overfitting.
     </div>
-    """, unsafe_allow_html=True)
-    st.divider()
-    st.markdown("**Experiment**")
-    st.code("NTL_Detection_Benchmarking", language=None)
-    st.markdown("**Models Benchmarked**")
-    st.markdown(f"{len(runs_df)} models")
-    st.markdown("**Selected Run**")
-    st.code("8f1ef9e5... (Logistic Regression)", language=None)
+    """,
+    unsafe_allow_html=True,
+)
+
+tab_prauc, tab_prec, tab_rec, tab_f1 = st.tabs(["PR-AUC", "Precision", "Recall", "F1-Score"])
+
+with tab_prauc:
+    st.plotly_chart(chart_train_vs_test_grouped(long_df, "PR-AUC"), use_container_width=True)
+with tab_prec:
+    st.plotly_chart(chart_train_vs_test_grouped(long_df, "Precision"), use_container_width=True)
+with tab_rec:
+    st.plotly_chart(chart_train_vs_test_grouped(long_df, "Recall"), use_container_width=True)
+with tab_f1:
+    st.plotly_chart(chart_train_vs_test_grouped(long_df, "F1-Score"), use_container_width=True)
+
+st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
+
+st.markdown('<p class="section-label">Overfitting Diagnostics</p>', unsafe_allow_html=True)
+st.markdown(
+    """
+    <div class="context-block" style="margin-bottom:1.2rem;">
+        <strong>Left:</strong> Scatter plot - models lying on the dashed diagonal generalise perfectly;
+        models below the line overfit (train &gt; test).
+        Colour intensity shows the magnitude of the gap.<br>
+        <strong>Right:</strong> Gap bar - models sorted by Train − Test score.
+        Red bars signal significant overfitting; green bars indicate stable generalisation.
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+diag_metric = st.selectbox(
+    "Select metric for overfitting analysis",
+    options=list(_METRIC_COLS.keys()),
+    key="diag_metric_selector",
+)
+
+col_scatter, col_gap = st.columns(2)
+with col_scatter:
+    st.plotly_chart(chart_overfitting_scatter(long_df, diag_metric), use_container_width=True)
+with col_gap:
+    st.plotly_chart(chart_gap_bar(long_df, diag_metric), use_container_width=True)
+
+st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
+
+st.markdown('<p class="section-label">Full Train vs Test Table - All Models</p>', unsafe_allow_html=True)
+st.markdown(
+    """
+    <div class="context-block" style="margin-bottom:1.2rem;">
+        Side-by-side train and test scores for every metric across all models.
+        Use this table to identify which models transfer well to unseen data.
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+if not long_df.empty:
+    pivot = long_df.pivot_table(index="Model", columns=["Metric", "Split"], values="Value")
+    pivot.columns = [f"{m} ({s})" for m, s in pivot.columns]
+    col_order = []
+    for metric in _METRIC_COLS:
+        for split in ["Train", "Test"]:
+            col = f"{metric} ({split})"
+            if col in pivot.columns:
+                col_order.append(col)
+    pivot = pivot[col_order].round(4)
+
+    def _colour_gap(val: float) -> str:
+        if pd.isna(val):
+            return ""
+        if val >= 0.7:
+            return "background-color: #d1fae5; color: #065f46"
+        if val >= 0.5:
+            return "background-color: #fef3c7; color: #92400e"
+        return "background-color: #fee2e2; color: #991b1b"
+
+    test_cols = [c for c in pivot.columns if "(Test)" in c]
+    styled = pivot.style.applymap(_colour_gap, subset=test_cols).format("{:.4f}", na_rep="-")
+    st.dataframe(styled, use_container_width=True)
+else:
+    st.info("No train/test metric data found. Ensure the experimentation script logged both train and test metrics.")
+
+st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
+
+sel_row  = runs_df[runs_df["run_id"] == selected_run_id].iloc[0]
+is_latest = selected_run_id == latest_run_id
+
+if is_latest:
+    st.success("Viewing the most recent run")
+
+run_name = sel_row.get("tags.mlflow.runName") or selected_run_id[:8]
+st.markdown(f'<p class="section-label">Run Details - {run_name}</p>', unsafe_allow_html=True)
+
+metrics_raw = {
+    k.replace("metrics.", ""): v
+    for k, v in sel_row.items()
+    if k.startswith("metrics.") and pd.notna(v)
+}
+params_raw = {
+    k.replace("params.", ""): v
+    for k, v in sel_row.items()
+    if k.startswith("params.") and pd.notna(v)
+}
+
+ordered_kpis = [
+    ("train_pr_auc", "Train PR-AUC"),
+    ("test_pr_auc",  "Test PR-AUC"),
+    ("train_precision", "Train Precision"),
+    ("test_precision",  "Test Precision"),
+    ("train_recall",    "Train Recall"),
+    ("test_recall",     "Test Recall"),
+    ("train_f1",        "Train F1"),
+    ("test_f1",         "Test F1"),
+    ("optimal_threshold", "Optimal Threshold"),
+]
+visible = [(label, metrics_raw[key]) for key, label in ordered_kpis if key in metrics_raw]
+
+if visible:
+    per_row = 5
+    for chunk_start in range(0, len(visible), per_row):
+        chunk = visible[chunk_start : chunk_start + per_row]
+        cols  = st.columns(len(chunk))
+        for col, (label, val) in zip(cols, chunk):
+            col.markdown(
+                f"""<div class="info-card">
+                    <div class="info-card-label">{label}</div>
+                    <div class="info-card-value">{float(val):.4f}</div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+        st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
+
+st.markdown("<br>", unsafe_allow_html=True)
+
+col_m, col_p = st.columns(2)
+
+with col_m:
+    st.markdown('<p class="section-label">All Metrics</p>', unsafe_allow_html=True)
+    shown_keys = {key for key, _ in ordered_kpis}
+    remaining  = {k: v for k, v in metrics_raw.items() if k not in shown_keys}
+    if remaining:
+        rows = [{"Metric": k.replace("_", " ").title(), "Value": round(float(v), 6)} for k, v in remaining.items()]
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    else:
+        st.info("No additional metrics.")
+
+with col_p:
+    st.markdown('<p class="section-label">Parameters</p>', unsafe_allow_html=True)
+    if params_raw:
+        rows_p = [{"Parameter": k, "Value": v} for k, v in params_raw.items()]
+        st.dataframe(pd.DataFrame(rows_p), use_container_width=True, hide_index=True)
+    else:
+        st.info("No parameters logged.")
+
+st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
+st.markdown('<p class="section-label">Run Metadata</p>', unsafe_allow_html=True)
+
+m1, m2, m3 = st.columns(3)
+m1.metric("Status",   sel_row.get("status", "-"))
+m2.metric("Run ID",   selected_run_id[:12] + "…")
+m3.metric("Duration", _fmt_duration(sel_row))
+
+artifact_uri = sel_row.get("artifact_uri", "-")
+st.markdown('<p class="section-label">Artifact URI</p>', unsafe_allow_html=True)
+st.code(artifact_uri, language="bash")

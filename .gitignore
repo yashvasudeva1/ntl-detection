@@ -1,23 +1,32 @@
-# Virtual Environment
+# Virtual environments
 venv/
 .venv/
 env/
 
-# Python caching
+# Python bytecode cache
 __pycache__/
 *.pyc
+*.pyo
 
-# MLflow local databases and folder tracking
+# MLflow tracking databases and run folders
 mlruns/
 mlflow.db
 mlflow.db-journal
 
-# Local raw data files (Never push client/synthetic datasets to GitHub)
+# Raw data files (never commit client/synthetic datasets)
 data/
 *.csv
 
-# Local serialized model/scaler binaries
+# Serialized model & scaler binaries
 *.joblib
 *.pkl
+*.skops
 
-models/
+# Unused / archived work
+unused/
+
+# IDE and OS artefacts
+.idea/
+.vscode/
+*.DS_Store
+Thumbs.db

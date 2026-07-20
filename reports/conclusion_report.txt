@@ -5,11 +5,11 @@ TPDDL NON-TECHNICAL LOSS DETECTION: FINAL CONCLUSION REPORT
 ------------------
 The TPDDL Non-Technical Loss (NTL) Detection project successfully developed and deployed an AI-driven pipeline to identify electricity theft and meter tampering among 10,000 smart meter consumers. 
 
-By analyzing 12 distinct meter signals—ranging from anomalous voltage drops and sudden consumption decreases to physical magnetic interference and meter cover openings—the project created a highly accurate classification engine.
+By analyzing 12 distinct meter signals-ranging from anomalous voltage drops and sudden consumption decreases to physical magnetic interference and meter cover openings-the project created a highly accurate classification engine.
 
 2. BUSINESS IMPACT & SUCCESS CRITERIA
 -------------------------------------
-The primary business risk in this operational domain is the "dry truck roll"—dispatching field investigation teams to consumers who are not actually stealing electricity. Each false positive costs TPDDL Rs. 1,500 to Rs. 5,000 in wasted time, fuel, and labor. 
+The primary business risk in this operational domain is the "dry truck roll"-dispatching field investigation teams to consumers who are not actually stealing electricity. Each false positive costs TPDDL Rs. 1,500 to Rs. 5,000 in wasted time, fuel, and labor. 
 
 The business constraint mandated a minimum model precision of 65%. 
 
@@ -21,7 +21,7 @@ The final deployed Logistic Regression pipeline vastly exceeded this constraint.
 -------------------------
 A critical hurdle overcome during this project was navigating label noise. The historical records initially contained a recorded theft rate of 8.3%. However, deeper data exploration against expensive, high-fidelity field audits revealed the actual ground truth theft rate was only 3.6%. 
 
-Furthermore, "Vacation Profiles"—consumers with legitimate low/zero consumption periods—were historically flagged as false positives. The model successfully learned to differentiate genuine consumption anomalies from these vacation profiles, proving its robustness when deployed against real-world, noisy data streams.
+Furthermore, "Vacation Profiles"-consumers with legitimate low/zero consumption periods-were historically flagged as false positives. The model successfully learned to differentiate genuine consumption anomalies from these vacation profiles, proving its robustness when deployed against real-world, noisy data streams.
 
 4. DELIVERABLES & DEPLOYMENT
 ----------------------------
