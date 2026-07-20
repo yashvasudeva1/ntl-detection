@@ -30,3 +30,16 @@ unused/
 .vscode/
 *.DS_Store
 Thumbs.db
+
+# --- STREAMLIT CLOUD DEPLOYMENT EXCEPTIONS ---
+# The portal needs the model binaries, tracking DB, and raw data to function.
+!models/
+!models/*.joblib
+!models/*.skops
+!models/*.json
+
+!src/mlflow.db
+
+!data/
+!data/raw/
+!data/raw/*.csv
