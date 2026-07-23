@@ -130,7 +130,7 @@ Open **`http://localhost:8000`** in your browser.
 ---
 
 ## ☁️ Deployment Instructions
-
+<!-- 
 ### Deploying to Render / Railway / Heroku
 
 1. Push your code to your GitHub repository.
@@ -143,4 +143,4 @@ Open **`http://localhost:8000`** in your browser.
    ```bash
    uvicorn src.api.app:app --host 0.0.0.0 --port $PORT
    ```
-5. Add `SUPABASE_URL` and `SUPABASE_KEY` under Environment Variables in your hosting dashboard.
+5. Add `SUPABASE_URL` and `SUPABASE_KEY` under Environment Variables in your hosting dashboard. -->
