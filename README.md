@@ -127,9 +127,9 @@ Open **`http://localhost:8000`** in your browser.
 | `analyst@tatapower-ddl.com` | `password` | Data Analyst |
 | `demo@tatapower-ddl.com` | `demo123` | Field Inspector |
 
----
+<!-- ---
 
-## ☁️ Deployment Instructions
+## ☁️ Deployment Instructions -->
 <!-- 
 ### Deploying to Render / Railway / Heroku
 
