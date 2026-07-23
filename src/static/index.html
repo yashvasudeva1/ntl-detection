@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TPDDL NTL Detection Portal</title>
+  <meta name="description" content="TPDDL Non-Technical Loss Detection Portal - Enterprise AI-powered theft detection system">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <!-- Plotly.js for crisp interactive charts -->
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+
+  <!-- Fullscreen Login Overlay -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-grid-bg"></div>
+    <div class="login-box">
+      <div class="login-header">
+        <svg class="login-icon-shield" xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        <div class="brand-title" style="color: #0f172a; font-size: 1.4rem;">TPDDL NTL Portal</div>
+        <div class="brand-sub" style="color: #475569;">Tata Power Delhi Distribution Ltd.</div>
+        <div class="login-terminal-label">Secure Access Terminal</div>
+      </div>
+      
+      <div class="login-body">
+        <form id="login-form">
+          <div class="form-group">
+            <label class="form-label">Official Employee Email (@tatapower-ddl.com)</label>
+            <input type="email" id="login-email" class="form-control" required autocomplete="username">
+            <div id="error-email" class="field-error-msg" aria-live="polite"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" id="login-password" class="form-control" required autocomplete="current-password">
+            <div id="error-password" class="field-error-msg" aria-live="polite"></div>
+          </div>
+
+          <!-- CAPTCHA Verification Section -->
+          <div class="form-group">
+            <label class="form-label">Security Verification (CAPTCHA)</label>
+            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 6px;">
+              <div id="captcha-svg-container" style="line-height: 0;"></div>
+              <button type="button" id="btn-refresh-captcha" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.8rem;" title="Refresh CAPTCHA" aria-label="Refresh Security CAPTCHA">
+                Refresh
+              </button>
+            </div>
+            <input type="text" id="login-captcha-input" class="form-control" placeholder="Enter 5-character CAPTCHA" required autocomplete="off">
+            <div id="error-captcha" class="field-error-msg" aria-live="polite"></div>
+          </div>
+
+          <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+            Sign In to Portal
+          </button>
+        </form>
+      </div>
+
+
+    </div>
+  </div>
+
+  <!-- Main Portal Workspace -->
+  <div id="portal-app" class="app-container" style="display: none;">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="app-sidebar">
+      <div class="sidebar-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <div class="brand-title">TPDDL NTL Portal</div>
+          <span class="pulse-beacon"></span>
+        </div>
+        <div class="brand-sub">Tata Power Delhi Distribution Ltd.</div>
+      </div>
+      
+      <ul class="nav-menu">
+        <li class="nav-item">
+          <a href="#overview" class="nav-link active" data-view="overview">
+            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Overview &amp; Home</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#explorer" class="nav-link" data-view="explorer">
+            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+            <span>Data Explorer</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#intelligence" class="nav-link" data-view="intelligence">
+            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M12 18v4"/></svg>
+            <span>Model Intelligence</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#experiments" class="nav-link" data-view="experiments">
+            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16.5h10"/></svg>
+            <span>Experiment Tracker</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#inference" class="nav-link" data-view="inference">
+            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
+            <span>Live Inference</span>
+          </a>
+        </li>
+      </ul>
+      
+      <button id="btn-sidebar-toggle" class="sidebar-collapse-btn" title="Toggle Sidebar" aria-label="Toggle Navigation Sidebar">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+      
+      <div class="sidebar-footer">
+        <div style="font-weight: 600; color: #ffffff; margin-bottom: 4px;">System Spec</div>
+        <ul class="quick-stats">
+          <li><span>Dataset:</span> <strong>10,000 consumers</strong></li>
+          <li><span>Features:</span> <strong>12 signals</strong></li>
+          <li><span>Theft (Rec):</span> <strong>8.3 %</strong></li>
+          <li><span>Theft (Audit):</span> <strong>3.6 %</strong></li>
+          <li><span>Threshold:</span> <strong id="sidebar-thresh-val">-</strong></li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- Main Application Panel -->
+    <main class="app-main">
+      
+      <!-- Top Header Bar -->
+      <header class="top-header">
+        <div>
+          <h1 class="page-title" id="header-title">TPDDL Non-Technical Loss Detection Portal</h1>
+          <p class="page-subtitle" id="header-sub">Tata Power Delhi Distribution Ltd. &mdash; Enterprise AI Theft Detection</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px;">
+
+          <div class="header-clock" id="header-live-clock">00:00:00</div>
+          <div class="header-divider"></div>
+          <!-- User Session Badge & Logout -->
+          <div style="display: flex; align-items: center; gap: 10px; border-left: 1px solid var(--border-color); padding-left: 16px;">
+            <div style="text-align: right;">
+              <div id="user-display-name" style="font-weight: 600; font-size: 0.85rem; color: var(--text-primary);">Officer</div>
+              <div id="user-display-email" style="font-size: 0.75rem; color: var(--text-secondary);">officer@tatapower-ddl.com</div>
+            </div>
+            <button id="btn-logout" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">Logout</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Panel 1: Overview & Home -->
+      <section id="panel-overview" class="view-panel active">
+        <!-- Metric Strip -->
+        <div class="metric-strip">
+          <div class="metric-box">
+            <div class="metric-label">Test Precision</div>
+            <div class="metric-value" id="kpi-precision">-</div>
+            <div class="metric-sub">Target: 65% on audit ground truth</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Test Recall</div>
+            <div class="metric-value" id="kpi-recall">-</div>
+            <div class="metric-sub">Near-complete theft coverage</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Test PR-AUC</div>
+            <div class="metric-value" id="kpi-prauc">-</div>
+            <div class="metric-sub">Evaluated on audit ground truth</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Optimal Threshold</div>
+            <div class="metric-value" id="kpi-threshold">-</div>
+            <div class="metric-sub">Calibrated to 65% precision floor</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- Left: Overview & Nav -->
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Portal Intelligence Overview</span>
+            </div>
+            <div class="data-block-body">
+              <p style="margin-bottom: 1rem; color: var(--text-secondary);">
+                This portal provides end-to-end operational intelligence for the NTL detection pipeline.
+                Use the sidebar to explore dataset distributions, model diagnostics, MLflow benchmark experiments, and live inference.
+              </p>
+              
+              <table class="enterprise-table">
+                <thead>
+                  <tr>
+                    <th>Module</th>
+                    <th>Operational Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>Home</strong></td><td>Project overview and operational KPI metrics</td></tr>
+                  <tr><td><strong>Data Explorer</strong></td><td>EDA &mdash; distribution histograms, correlations, theft profiles</td></tr>
+                  <tr><td><strong>Model Intelligence</strong></td><td>Feature coefficients, PR/ROC curves, threshold analysis</td></tr>
+                  <tr><td><strong>Experiment Tracker</strong></td><td>All 15 MLflow benchmarked models compared</td></tr>
+                  <tr><td><strong>Live Inference</strong></td><td>Upload meter data &mdash; get ranked enforcement hit-list</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right: Model Card -->
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Production Model Card</span>
+            </div>
+            <div class="data-block-body">
+              <table class="enterprise-table">
+                <tbody id="model-card-tbody">
+                  <tr><td>Algorithm</td><td><strong>Logistic Regression (L2)</strong></td></tr>
+                  <tr><td>Solver</td><td>lbfgs</td></tr>
+                  <tr><td>C (Regularisation)</td><td>1.0</td></tr>
+                  <tr><td>Class Weight</td><td>balanced</td></tr>
+                  <tr><td>Max Iterations</td><td>1000</td></tr>
+                  <tr><td>Features</td><td>12 meter signals</td></tr>
+                  <tr><td>Training Labels</td><td>Noisy recorded labels</td></tr>
+                  <tr><td>Evaluation Labels</td><td>Audit ground truth</td></tr>
+                  <tr><td>Optimal Threshold</td><td id="mc-threshold"><strong>-</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Business Context -->
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">Operational Context &amp; Objectives</span>
+          </div>
+          <div class="data-block-body">
+            <div class="grid-3">
+              <div class="notice-box">
+                <strong>Business Problem</strong><br>
+                Non-Technical Losses (NTL) cost Indian DISCOMs billions annually. TPDDL requires high-precision detection to direct enforcement teams efficiently.
+              </div>
+              <div class="notice-box">
+                <strong>KPI: Precision Target</strong><br>
+                Sending field crews to innocent consumers wastes Rs.1,500&ndash;5,000 per raid. The model is calibrated to maintain at least a 65% precision floor.
+              </div>
+              <div class="notice-box">
+                <strong>Label Noise Strategy</strong><br>
+                Training uses recorded (noisy) labels while evaluation is measured against audit ground truth for true operational performance.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 2: Data Explorer -->
+      <section id="panel-explorer" class="view-panel">
+        <div class="metric-strip">
+          <div class="metric-box">
+            <div class="metric-label">Total Consumers</div>
+            <div class="metric-value" id="exp-total">-</div>
+            <div class="metric-sub">Full dataset</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Theft (Recorded)</div>
+            <div class="metric-value" id="exp-rec">-</div>
+            <div class="metric-sub" id="exp-rec-pct">- % of dataset</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Theft (Audit Truth)</div>
+            <div class="metric-value" id="exp-audit">-</div>
+            <div class="metric-sub" id="exp-audit-pct">- % of dataset</div>
+          </div>
+          <div class="metric-box danger">
+            <div class="metric-label">Label Noise</div>
+            <div class="metric-value" id="exp-noise">-</div>
+            <div class="metric-sub">Recorded &minus; audit truth</div>
+          </div>
+        </div>
+
+        <!-- Summary Statistics Data Table -->
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">Summary Statistics</span>
+          </div>
+          <div class="data-block-body" style="overflow-x: auto;">
+            <table class="enterprise-table" id="summary-stats-table">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Count</th>
+                  <th>Mean</th>
+                  <th>Std</th>
+                  <th>Min</th>
+                  <th>25%</th>
+                  <th>50%</th>
+                  <th>75%</th>
+                  <th>Max</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Feature Distribution Selector & Chart -->
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">Feature Distribution (Normal vs Theft)</span>
+            <div style="width: 250px;">
+              <select id="feature-select-dist" class="form-control"></select>
+            </div>
+          </div>
+          <div class="data-block-body">
+            <div id="chart-distribution" class="chart-container"></div>
+          </div>
+        </div>
+
+        <!-- Theft Profile & Correlation Matrix -->
+        <div class="grid-2">
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Theft vs Normal Mean Profile</span>
+            </div>
+            <div class="data-block-body">
+              <div id="chart-theft-profile" class="chart-container"></div>
+            </div>
+          </div>
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Feature Correlation Matrix</span>
+            </div>
+            <div class="data-block-body">
+              <div id="chart-correlation" class="chart-container"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 3: Model Intelligence -->
+      <section id="panel-intelligence" class="view-panel">
+        <div class="metric-strip">
+          <div class="metric-box">
+            <div class="metric-label">Precision</div>
+            <div class="metric-value" id="mi-prec">-</div>
+            <div class="metric-sub">at current threshold</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Recall</div>
+            <div class="metric-value" id="mi-rec">-</div>
+            <div class="metric-sub">at current threshold</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">F1-Score</div>
+            <div class="metric-value" id="mi-f1">-</div>
+            <div class="metric-sub">harmonic mean</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">PR-AUC</div>
+            <div class="metric-value" id="mi-prauc">-</div>
+            <div class="metric-sub">area under PR curve</div>
+          </div>
+        </div>
+
+        <!-- Interactive Threshold Slider -->
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">Operational Threshold Calibration Slider</span>
+          </div>
+          <div class="data-block-body">
+            <div class="slider-group">
+              <span class="form-label">Decision Threshold:</span>
+              <input type="range" id="thresh-slider" min="0.1" max="0.99" step="0.01" value="0.45">
+              <span class="slider-val" id="thresh-slider-val">0.4500</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature Coefficients Bar Chart -->
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">Logistic Regression Coefficients</span>
+          </div>
+          <div class="data-block-body">
+            <div id="chart-coefficients" class="chart-container"></div>
+          </div>
+        </div>
+
+        <!-- Evaluation Curves -->
+        <div class="grid-2">
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Precision-Recall Curve (Audit Truth)</span>
+            </div>
+            <div class="data-block-body">
+              <div id="chart-pr-curve" class="chart-container"></div>
+            </div>
+          </div>
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">ROC Curve (Audit Truth)</span>
+            </div>
+            <div class="data-block-body">
+              <div id="chart-roc-curve" class="chart-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confusion Matrix & Impact -->
+        <div class="grid-2">
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Confusion Matrix</span>
+            </div>
+            <div class="data-block-body">
+              <div id="chart-confusion-matrix" class="chart-container"></div>
+            </div>
+          </div>
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Operational Raid Cost Breakdown</span>
+            </div>
+            <div class="data-block-body">
+              <table class="enterprise-table" style="margin-bottom: 1rem;">
+                <tbody>
+                  <tr><td>True Positives (Caught Theft)</td><td><strong id="cm-tp" style="color: var(--status-green-text);">-</strong></td></tr>
+                  <tr><td>False Negatives (Missed Theft)</td><td><strong id="cm-fn" style="color: var(--status-red-text);">-</strong></td></tr>
+                  <tr><td>True Negatives (Correct Clear)</td><td><strong id="cm-tn">-</strong></td></tr>
+                  <tr><td>False Positives (Wasted Raids)</td><td><strong id="cm-fp" style="color: var(--status-amber-text);">-</strong></td></tr>
+                </tbody>
+              </table>
+              <div class="notice-box">
+                Estimated wasted raid cost at Rs.3,000 / visit: <br>
+                <strong id="cm-cost" style="font-size: 1.1rem; color: #1e3a8a;">Rs. 0</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 4: Experiment Tracker -->
+      <section id="panel-experiments" class="view-panel">
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">MLflow Model Leaderboard (Test PR-AUC)</span>
+          </div>
+          <div class="data-block-body">
+            <div id="chart-leaderboard" class="chart-container"></div>
+          </div>
+        </div>
+
+        <!-- Train vs Test Metric Comparison -->
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">Train vs Test Metric Comparison</span>
+          </div>
+          <div class="data-block-body">
+            <div class="tab-bar">
+              <button class="tab-btn active" data-tab="tab-prauc">PR-AUC</button>
+              <button class="tab-btn" data-tab="tab-prec">Precision</button>
+              <button class="tab-btn" data-tab="tab-rec">Recall</button>
+              <button class="tab-btn" data-tab="tab-f1">F1-Score</button>
+            </div>
+            
+            <div id="tab-prauc" class="tab-content active"><div id="chart-tvt-prauc" class="chart-container"></div></div>
+            <div id="tab-prec" class="tab-content"><div id="chart-tvt-prec" class="chart-container"></div></div>
+            <div id="tab-rec" class="tab-content"><div id="chart-tvt-rec" class="chart-container"></div></div>
+            <div id="tab-f1" class="tab-content"><div id="chart-tvt-f1" class="chart-container"></div></div>
+          </div>
+        </div>
+
+        <!-- Overfitting Scatter & Gap -->
+        <div class="grid-2">
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Overfitting Scatter (Train vs Test)</span>
+            </div>
+            <div class="data-block-body">
+              <div id="chart-overfit-scatter" class="chart-container"></div>
+            </div>
+          </div>
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Generalisation Gap (Train - Test)</span>
+            </div>
+            <div class="data-block-body">
+              <div id="chart-gap-bar" class="chart-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Runs Data Table -->
+        <div class="data-block">
+          <div class="data-block-header">
+            <span class="block-title">All MLflow Runs Data Grid</span>
+          </div>
+          <div class="data-block-body" style="overflow-x: auto;">
+            <table class="enterprise-table" id="runs-table">
+              <thead>
+                <tr>
+                  <th>Model / Run Name</th>
+                  <th>Test PR-AUC</th>
+                  <th>Train PR-AUC</th>
+                  <th>Test Precision</th>
+                  <th>Train Precision</th>
+                  <th>Test Recall</th>
+                  <th>PR-AUC Gap</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 5: Live Inference -->
+      <section id="panel-inference" class="view-panel">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="tab-single">Manual Consumer Scoring</button>
+          <button class="tab-btn" data-tab="tab-batch">Batch CSV Scoring</button>
+        </div>
+
+        <!-- Single Consumer Form -->
+        <div id="tab-single" class="tab-content active">
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Single Consumer Signal Input</span>
+            </div>
+            <div class="data-block-body">
+              <form id="form-single-inference" class="grid-3">
+                <div class="form-group"><label class="form-label">Units Consumed (kWh)</label><input type="number" step="0.1" name="units_consumed" value="120.0" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Connected Load (kW)</label><input type="number" step="0.1" name="connected_load_kw" value="7.5" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Load Factor</label><input type="number" step="0.01" name="load_factor" value="0.22" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Power Factor Average</label><input type="number" step="0.01" name="power_factor_average" value="0.68" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Zero Consumption Days</label><input type="number" name="zero_consumption_days" value="12" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Sudden Drop Percent (%)</label><input type="number" step="0.1" name="sudden_consumption_drop_percent" value="55.0" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Magnetic Interference Events</label><input type="number" name="magnetic_interference_events" value="4" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Reverse Current Events</label><input type="number" name="reverse_current_events" value="2" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Meter Cover Open Events</label><input type="number" name="meter_cover_open_events" value="3" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Neutral Disturbance Events</label><input type="number" name="neutral_disturbance_events" value="4" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Voltage Anomaly Events</label><input type="number" name="voltage_anomaly_events" value="5" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Comm Failure Events</label><input type="number" name="communication_failure_events" value="3" class="form-control"></div>
+                
+                <div style="grid-column: 1 / -1; margin-top: 1rem;">
+                  <button type="submit" class="btn btn-primary" style="width: 100%;">Evaluate Consumer Risk</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Single Result -->
+          <div id="single-result-box" class="data-block" style="display: none;">
+            <div class="data-block-header">
+              <span class="block-title">Inference Result</span>
+            </div>
+            <div class="data-block-body">
+              <div class="metric-strip">
+                <div class="metric-box">
+                  <div class="metric-label">Risk Probability</div>
+                  <div class="metric-value" id="res-single-prob">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Risk Tier</div>
+                  <div class="metric-value" id="res-single-tier">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Enforcement Status</div>
+                  <div class="metric-value" id="res-single-flag">-</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Batch CSV Tab -->
+        <div id="tab-batch" class="tab-content">
+          <div class="data-block">
+            <div class="data-block-header">
+              <span class="block-title">Batch Consumer CSV Scoring</span>
+            </div>
+            <div class="data-block-body">
+              <div class="grid-2">
+                <div>
+                  <label class="form-label">Upload Consumer CSV File:</label>
+                  <input type="file" id="batch-file-input" accept=".csv" class="form-control">
+                </div>
+                <div style="display: flex; align-items: flex-end;">
+                  <button id="btn-load-demo" class="btn btn-secondary" style="width: 100%;">Load 200 Demo Consumer Records</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Batch Metrics & Charts -->
+          <div id="batch-results-wrapper" style="display: none;">
+            <div class="metric-strip">
+              <div class="metric-box">
+                <div class="metric-label">Total Consumers</div>
+                <div class="metric-value" id="b-total">-</div>
+              </div>
+              <div class="metric-box danger">
+                <div class="metric-label">Flagged for NTL</div>
+                <div class="metric-value" id="b-flagged">-</div>
+                <div class="metric-sub" id="b-flagged-pct">- % of batch</div>
+              </div>
+              <div class="metric-box danger">
+                <div class="metric-label">High Risk Tiers</div>
+                <div class="metric-value" id="b-high">-</div>
+              </div>
+              <div class="metric-box warning">
+                <div class="metric-label">Medium Risk Tiers</div>
+                <div class="metric-value" id="b-medium">-</div>
+              </div>
+            </div>
+
+            <!-- Hit-List Data Grid -->
+            <div class="data-block">
+              <div class="data-block-header">
+                <span class="block-title">Ranked Enforcement Hit-List</span>
+                <div style="display: flex; gap: 10px;">
+                  <select id="hitlist-filter" class="form-control" style="width: 160px;">
+                    <option value="all">All Consumers</option>
+                    <option value="flagged">Flagged Only</option>
+                    <option value="high">High Risk Only</option>
+                  </select>
+                  <button id="btn-download-csv" class="btn btn-secondary">Export CSV</button>
+                </div>
+              </div>
+              <div class="data-block-body" style="max-height: 450px; overflow-y: auto;">
+                <table class="enterprise-table" id="batch-results-table">
+                  <thead>
+                    <tr>
+                      <th>Rank</th>
+                      <th>Risk Prob</th>
+                      <th>Risk Tier</th>
+                      <th>Flag</th>
+                      <th>Units</th>
+                      <th>Load kW</th>
+                      <th>Zero Days</th>
+                      <th>Drop %</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

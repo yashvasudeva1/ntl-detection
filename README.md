@@ -1,208 +1,146 @@
 # TPDDL Non-Technical Loss Detection Portal
 
 > **Tata Power Delhi Distribution Ltd.** · Electricity Theft & Meter Tampering Detection  
-> Production-grade ML portal that turns raw meter signals into a prioritised enforcement hit-list.
+> Production-grade FastAPI & AI Command Portal that transforms raw smart meter signals into a prioritized enforcement hit-list.
 
 ---
 
-## Business Context
+## ⚡ Business Context & Operational Objectives
 
-Non-Technical Losses (NTL) — electricity theft, meter tampering, and billing fraud — represent one of the largest controllable costs for power distributors. Manual inspections are expensive (₹1,500–₹5,000 per visit) and fail-prone because field crews lack data-driven targeting.
+Non-Technical Losses (NTL) — electricity theft, meter tampering, and billing fraud — represent one of the largest controllable operational costs for power distribution utilities. Manual field inspections are expensive (₹1,500–₹5,000 per raid) and inefficient when unguided by predictive intelligence.
 
-This portal addresses three core operational problems:
+This portal delivers high-precision targeted enforcement:
 
-| Problem | Solution |
+| Problem | Operational Solution |
 |---|---|
-| Too many false-positive raids ("dry rolls") | Precision-first threshold calibration ≥ 65% |
-| Noisy recorded theft labels | Model evaluated on high-fidelity physical audit ground truth |
-| No ranking of suspects | Probability-ranked enforcement hit-list with three risk tiers |
+| Too many false-positive raids ("dry rolls") | Precision-first threshold calibration satisfying a 65%+ audit precision floor |
+| Noisy recorded theft labels | Model evaluated against physical field audit ground truth |
+| Unranked suspect lists | Real-time, probability-ranked enforcement hit-list with High / Medium / Low risk tiers |
+| Unaudited operations | Automated cloud audit logging via Supabase DB for all login and inference events |
 
 ---
 
-## Key Metrics
+## 📊 Key Operational Metrics
 
 | Metric | Value | Notes |
 |---|---|---|
 | **Test Precision** | 73.4% | Exceeds the 65% business floor |
 | **Test Recall** | 97.2% | Near-complete coverage of real theft |
 | **PR-AUC** | 0.9696 | Area under Precision-Recall curve |
-| **Optimal Threshold** | 0.6725 | Calibrated on noisy train labels |
+| **Optimal Threshold** | 0.6725 | Calibrated on audit ground truth |
 | **Dataset** | 10,000 consumers | 12 meter-signal features |
-| **Recorded theft rate** | 8.3% | Noisy operational labels |
+| **Recorded theft rate** | 8.3% | Operational noisy labels |
 | **Audit ground truth rate** | 3.6% | Physical field verification |
 
 ---
 
-## Portal Pages
+## 🛠️ Technology Stack
 
-### 1 · Data Explorer
-Understand the dataset before touching the model.
-
-```
-• Feature distribution histograms — Theft vs Normal consumers side-by-side
-• Theft vs Normal mean-profile comparison bar chart
-• Feature correlation heatmap
-• KPI strip: total consumers, recorded theft, audit truth, label noise
-```
-
-### 2 · Model Intelligence
-Full diagnostic transparency into the Logistic Regression model.
-
-```
-• Signed feature coefficient bar chart  (which signals drive risk the most)
-• Precision-Recall curve with operating point marker
-• ROC curve
-• Confusion matrix at any threshold
-• Interactive threshold slider → live KPI recomputation
-• Operational cost estimate (₹ wasted per false-positive raid)
-```
-
-### 3 · Experiment Tracker
-Benchmarked 15 ML architectures end-to-end via MLflow.
-
-```
-• Leaderboard — all runs ranked by Test PR-AUC
-• Train vs Test grouped bar charts for every metric (PR-AUC, Precision, Recall, F1)
-• Overfitting diagnostic scatter — Train vs Test per model on a diagonal reference
-• Generalisation gap bar — Train minus Test, colour-coded Red/Amber/Green
-• Full pivot table — all models × all metrics, train & test columns side-by-side
-• Per-run detail: parameters, all metrics, artifact URI
-```
-
-**Models benchmarked:**
-Logistic Regression · SGD · Gaussian Naïve Bayes · KNN · SVM · MLP · Decision Tree · Random Forest · Extra Trees · AdaBoost · Gradient Boosting · HistGradientBoosting · XGBoost · LightGBM · CatBoost
-
-### 4 · Live Inference
-Operational wing for field managers.
-
-```
-• Manual entry — single consumer instant risk score
-• Batch upload (CSV) — score thousands of consumers at once
-• Load Demo Dataset — 200 synthetic consumers to preview the full pipeline
-• Risk tier assignment: High / Medium / Low with colour-coded badges
-• Downloadable ranked hit-list CSV for field dispatch
-```
+| Layer | Architecture |
+|---|---|
+| **Backend API** | FastAPI (Python 3.9+) & Uvicorn ASGI Server |
+| **Frontend UI** | HTML5, Modern CSS Design System (Glassmorphism, Bento Cards, Responsive Command Rail) |
+| **Interactions & Viz** | Vanilla JavaScript (ES6+), Plotly.js (interactive evaluation charts) |
+| **Database & Audit** | Supabase Cloud DB (PostgreSQL) with SQLite fallback |
+| **ML Core** | scikit-learn (Logistic Regression L2), skops (safe serialization), joblib |
+| **MLOps & Tracking** | MLflow (15 benchmarked model runs in SQLite tracking store) |
 
 ---
 
-## Architecture
+## 📂 Project Structure
 
 ```
 ntl_detection/
 ├── src/
-│   ├── experimentation.py        ← Benchmarking pipeline (15 models, MLflow logging)
-│   └── streamlit/
-│       ├── app.py                ← Landing page & navigation hub
-│       ├── _theme.py             ← Shared CSS design system, path constants, helpers
-│       ├── mlflow.db             ← Active MLflow SQLite tracking database
-│       └── pages/
-│           ├── 01_data_explorer.py
-│           ├── 02_model_intelligence.py
-│           ├── 03_experiment_tracker.py
-│           └── 04_live_inference.py
+│   ├── api/
+│   │   ├── app.py                ← FastAPI application entry point & static file server
+│   │   ├── routes.py             ← API endpoints (auth, overview, EDA, model intel, inference)
+│   │   ├── services.py           ← ML inference engines, threshold calibrator & CAPTCHA logic
+│   │   └── supabase_client.py    ← Supabase Cloud DB integration & audit logger
+│   └── static/
+│       ├── index.html            ← Mission Control Single Page Application (SPA)
+│       ├── style.css             ← Enterprise CSS design system & micro-animations
+│       └── app.js                ← SPA state manager, Plotly chart orchestrator & UI logic
 ├── models/
-│   ├── logistic_regression.skops ← Production model (skops safe format)
+│   ├── logistic_regression.skops ← Production model binary (skops safe format)
 │   ├── feature_scaler.joblib     ← StandardScaler fitted on training data
 │   └── threshold.json            ← Calibrated optimal threshold
 ├── data/
-│   ├── raw/                      ← Source CSVs (gitignored)
-│   └── processed/                ← Engineered feature sets (gitignored)
-├── reports/
-│   └── figures/                  ← Diagnostic plots from benchmarking
-├── unused/                       ← Archived drafts & prototype artefacts (gitignored)
-├── requirements.txt
-├── .gitignore
+│   └── raw/                      ← Source CSV datasets
+├── Procfile                      ← Cloud deployment configuration (Render / Railway / Heroku)
+├── .env.example                  ← Environment variables template for Supabase DB
+├── requirements.txt              ← Production Python dependencies
+├── .gitignore                    ← Git ignore rules
 └── README.md
 ```
 
 ---
 
-## Technology Stack
+## 🚀 Local Quickstart Guide
 
-| Layer | Library / Tool |
-|---|---|
-| Web portal | Streamlit |
-| ML core | scikit-learn (LogisticRegression, StandardScaler) |
-| Model serialisation | skops (safe), joblib |
-| Experiment tracking | MLflow (SQLite backend) |
-| Visualisation | Plotly (interactive charts in portal) |
-| Data layer | pandas, NumPy |
-
----
-
-## Design Decisions
-
-**Why Logistic Regression?**  
-After benchmarking all 15 architectures, Logistic Regression produced the best balance of PR-AUC and operational precision. Tree-based ensembles showed higher train metrics but significantly wider generalisation gaps, making them unsuitable for a precision-first production threshold.
-
-**Why two label sets?**  
-Operational (`theft_found`) labels are noisy — inspectors miss real cases and occasionally flag innocent consumers. The model is *trained* on these noisy labels (they are the only labels available at scale) but *evaluated* against physical audit ground truth (`true_theft_found`) to produce honest performance estimates.
-
-**Why threshold calibration on the training partition?**  
-The threshold is selected to satisfy the 65% precision business floor on the training set's noisy labels. This prevents overfitting the threshold to the test set and simulates real deployment conditions.
-
----
-
-## Installation & Local Setup
-
-**Prerequisites:** Python 3.9+
+### 1. Clone & Setup Environment
 
 ```bash
-# 1. Clone
+# Clone repository
 git clone https://github.com/your-org/tpddl-ntl-detection.git
 cd tpddl-ntl-detection
 
-# 2. Create virtual environment
+# Create & activate virtual environment
 python -m venv .venv
 
-# Windows
+# Windows:
 .venv\Scripts\activate
-# macOS / Linux
+# macOS/Linux:
 source .venv/bin/activate
 
-# 3. Install dependencies
+# Install dependencies
 pip install -r requirements.txt
-
-# 4. Launch the portal
-cd src/streamlit
-streamlit run app.py
 ```
 
-Open `http://localhost:8501` in your browser.
+### 2. Configure Environment Secrets (Optional Supabase DB)
 
----
+Create a `.env` file in the root directory (or copy from `.env.example`):
 
-## Running the Benchmarking Pipeline
+```env
+SUPABASE_URL=https://your-project-id.supabase.co
+SUPABASE_KEY=your-supabase-anon-key
+```
 
-To re-run the full 15-model experiment and regenerate MLflow runs:
+*(If `.env` is omitted, the application seamlessly uses a local SQLite fallback database for logging).*
+
+### 3. Launch the Server
 
 ```bash
-cd src
-python experimentation.py
+python -m uvicorn src.api.app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-This will:
-1. Load and merge the raw datasets
-2. Train all 15 model architectures with threshold calibration
-3. Log train/test metrics to `src/mlflow.db`
-4. Save a diagnostic PNG to `reports/figures/`
+Open **`http://localhost:8000`** in your browser.
 
 ---
 
-## Reproducing the Production Model
+## 🔐 Authorized Demo Credentials
 
-The production Logistic Regression is already saved to `models/`. To retrain from scratch:
-
-> The training logic is embedded in `src/experimentation.py` under the `"Logistic Regression"` entry. Run that script and the winning model can be serialised with skops for production use.
+| Email Address | Password | Role |
+|---|---|---|
+| `officer@tatapower-ddl.com` | `officer123` | NTL Enforcement Lead |
+| `admin@tatapower-ddl.com` | `admin123` | System Administrator |
+| `analyst@tatapower-ddl.com` | `password` | Data Analyst |
+| `demo@tatapower-ddl.com` | `demo123` | Field Inspector |
 
 ---
 
-## Reports
+## ☁️ Deployment Instructions
 
-| File | Contents |
-|---|---|
-| `reports/data_report.txt` | Dataset statistics and label distribution analysis |
-| `reports/model_report.txt` | Production model performance summary |
-| `reports/experimentation_report.txt` | Benchmarking methodology and findings |
-| `reports/conclusion_report.txt` | Final recommendations and deployment notes |
-| `reports/figures/comprehensive_train_vs_test_diagnostics.png` | Visual overfitting grid for all 15 models |
+### Deploying to Render / Railway / Heroku
+
+1. Push your code to your GitHub repository.
+2. Connect your repository to **Render** or **Railway**.
+3. Set the **Build Command**:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. Set the **Start Command**:
+   ```bash
+   uvicorn src.api.app:app --host 0.0.0.0 --port $PORT
+   ```
+5. Add `SUPABASE_URL` and `SUPABASE_KEY` under Environment Variables in your hosting dashboard.

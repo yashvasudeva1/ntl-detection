@@ -8,10 +8,17 @@ __pycache__/
 *.pyc
 *.pyo
 
+# Environment secrets
+.env
+.env.local
+
+# Local SQLite databases
+src/supabase_local_fallback.db
+*.db-journal
+
 # MLflow tracking databases and run folders
 mlruns/
 mlflow.db
-mlflow.db-journal
 
 # Raw data files (never commit client/synthetic datasets)
 data/
@@ -31,7 +38,7 @@ unused/
 *.DS_Store
 Thumbs.db
 
-# --- STREAMLIT CLOUD DEPLOYMENT EXCEPTIONS ---
+# --- DEPLOYMENT EXCEPTIONS ---
 # The portal needs the model binaries, tracking DB, and raw data to function.
 !models/
 !models/*.joblib
