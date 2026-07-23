@@ -115,7 +115,7 @@ python -m uvicorn src.api.app:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Open **`http://localhost:8000`** in your browser.
-
+<!-- 
 ---
 
 ## 🔐 Authorized Demo Credentials
@@ -125,7 +125,7 @@ Open **`http://localhost:8000`** in your browser.
 | `officer@tatapower-ddl.com` | `officer123` | NTL Enforcement Lead |
 | `admin@tatapower-ddl.com` | `admin123` | System Administrator |
 | `analyst@tatapower-ddl.com` | `password` | Data Analyst |
-| `demo@tatapower-ddl.com` | `demo123` | Field Inspector |
+| `demo@tatapower-ddl.com` | `demo123` | Field Inspector | -->
 
 <!-- ---
 
