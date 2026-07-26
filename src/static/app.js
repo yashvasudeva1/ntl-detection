@@ -439,6 +439,8 @@ function renderDistributionChart(featureKey) {
 
 // ── Model Intelligence View ───────────────────────────────────────────────────
 let modelIntelData = null;
+let thresholdAbortController = null;
+let thresholdDebounceTimer = null;
 
 async function loadModelIntelligence() {
   try {
@@ -501,11 +503,15 @@ async function loadModelIntelligence() {
       margin: { l: 60, r: 30, t: 40, b: 50 },
     }, PLOTLY_CONFIG);
 
-    // Initial threshold evaluation
+    // Initial threshold evaluation with debouncing to prevent server flood
     slider.addEventListener("input", (e) => {
       const val = parseFloat(e.target.value);
       sliderVal.textContent = val.toFixed(4);
-      evaluateThreshold(val);
+      
+      clearTimeout(thresholdDebounceTimer);
+      thresholdDebounceTimer = setTimeout(() => {
+        evaluateThreshold(val);
+      }, 150);
     });
 
     evaluateThreshold(modelIntelData.default_threshold);
@@ -516,12 +522,24 @@ async function loadModelIntelligence() {
 }
 
 async function evaluateThreshold(threshold) {
+  if (thresholdAbortController) {
+    thresholdAbortController.abort();
+  }
+  thresholdAbortController = new AbortController();
+
   try {
     const res = await fetch("/api/model/threshold-eval", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ threshold }),
+      signal: thresholdAbortController.signal,
     });
+
+    if (!res.ok) {
+      console.warn(`Threshold eval returned status ${res.status}`);
+      return;
+    }
+
     const data = await res.json();
 
     document.getElementById("mi-prec").textContent = `${(data.metrics.precision * 100).toFixed(1)}%`;
@@ -567,6 +585,7 @@ async function evaluateThreshold(threshold) {
     }, PLOTLY_CONFIG);
 
   } catch (err) {
+    if (err.name === 'AbortError') return;
     console.error("Threshold eval failed:", err);
   }
 }
